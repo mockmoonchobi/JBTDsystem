@@ -2354,6 +2354,23 @@ export function sortHouseholds(
       if (cmp === 0) {
         cmp = compareHouseholdsGojuon(a, b);
       }
+    } else if (sortKey === 'nenshiMonthlyVisit' || sortKey === 'nenshi') {
+      const nenshiA = a.nenshiMonthlyVisit ? 1 : 2;
+      const nenshiB = b.nenshiMonthlyVisit ? 1 : 2;
+      cmp = nenshiA - nenshiB;
+      if (cmp === 0) {
+        const mapA = a.nenshiMapNumber ?? Number.MAX_SAFE_INTEGER;
+        const mapB = b.nenshiMapNumber ?? Number.MAX_SAFE_INTEGER;
+        cmp = mapA - mapB;
+      }
+      if (cmp === 0) {
+        const ordA = a.nenshiVisitOrder ?? Number.MAX_SAFE_INTEGER;
+        const ordB = b.nenshiVisitOrder ?? Number.MAX_SAFE_INTEGER;
+        cmp = ordA - ordB;
+      }
+      if (cmp === 0) {
+        cmp = compareHouseholdsGojuon(a, b);
+      }
     } else if (sortKey === 'feeAmount' || sortKey === 'fee1' || sortKey === 'fee2' || sortKey === 'fee3') {
       const getFeeVal = (h: Household) => {
         const slot = activeFeeSlot === 2 || sortKey === 'fee2' ? 2 : (activeFeeSlot === 3 || sortKey === 'fee3' ? 3 : 1);

@@ -99,6 +99,7 @@ import {
   calculateEndTime,
   getPreviousDay
 } from '../utils/calendarUtils';
+import { NenshiVisitMapTab } from './NenshiVisitMapTab';
 
 interface ReservationCalendarManagerProps {
   memorialServices: MemorialService[];
@@ -1157,7 +1158,7 @@ export const ReservationCalendarManager: React.FC<ReservationCalendarManagerProp
   }, [masterOptions]);
 
   // Sub-tabs
-  const [subTab, setSubTab] = useState<'calendar' | 'list' | 'todos' | 'tanagyo'>('calendar');
+  const [subTab, setSubTab] = useState<'calendar' | 'list' | 'todos' | 'tanagyo' | 'nenshi'>('calendar');
 
   // Today reference
   const today = useMemo(() => new Date(), []);
@@ -3111,6 +3112,30 @@ export const ReservationCalendarManager: React.FC<ReservationCalendarManagerProp
               </span>
             )}
           </button>
+
+          {(() => {
+            const nenshiTargets = households.filter((h) => !!h.nenshiMonthlyVisit);
+            const nenshiUnassignedCount = nenshiTargets.filter((h) => !h.nenshiMapNumber).length;
+            return (
+              <button
+                type="button"
+                onClick={() => setSubTab('nenshi')}
+                className={`flex items-center space-x-1.5 px-3 py-2 transition-all cursor-pointer ${
+                  subTab === 'nenshi'
+                    ? 'bg-[#D4AF37] text-[#1A1A1A] font-extrabold shadow-sm'
+                    : 'bg-[#2A2A2A] text-[#CCCCCC] hover:text-white hover:bg-[#333333]'
+                }`}
+              >
+                <MapPin className="w-4 h-4" />
+                <span>年始、月廻り等訪問マップ ({nenshiTargets.length})</span>
+                {nenshiUnassignedCount > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 text-[10px] bg-red-600 text-white font-bold rounded-full" title={`未割当 ${nenshiUnassignedCount}件`}>
+                    未割当{nenshiUnassignedCount}
+                  </span>
+                )}
+              </button>
+            );
+          })()}
         </div>
       </div>
 
@@ -5166,6 +5191,22 @@ export const ReservationCalendarManager: React.FC<ReservationCalendarManagerProp
             </div>
           )}
         </div>
+      )}
+
+      {/* SUBTAB 5: 年始、月廻り等訪問マップ */}
+      {subTab === 'nenshi' && (
+        <NenshiVisitMapTab
+          households={households}
+          templeInfo={templeInfo}
+          temples={temples}
+          activeTempleId={activeTempleId}
+          masterOptions={masterOptions}
+          templeMasterOptionsMap={templeMasterOptionsMap}
+          onUpdateHousehold={onUpdateHousehold}
+          onBatchUpdateHouseholds={onBatchUpdateHouseholds}
+          onAddBatchTransactions={onAddBatchTransactions}
+          onAddTransaction={onAddTransaction}
+        />
       )}
 
       {/* MODAL: 担当別 経路情報印刷プレビューモーダル（Portal化＆背景アプリ完全非表示で印刷） */}

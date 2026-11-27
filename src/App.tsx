@@ -3273,6 +3273,9 @@ export default function App() {
         h.longitude !== exist.longitude ||
         (h.tanagyoAddress || '') !== (exist.tanagyoAddress || '') ||
         (h.tanagyoNotes || '') !== (exist.tanagyoNotes || '') ||
+        h.nenshiMonthlyVisit !== exist.nenshiMonthlyVisit ||
+        h.nenshiMapNumber !== exist.nenshiMapNumber ||
+        h.nenshiVisitOrder !== exist.nenshiVisitOrder ||
         (h.templeId || '') !== (exist.templeId || '') ||
         JSON.stringify(h) !== JSON.stringify(exist)
       );

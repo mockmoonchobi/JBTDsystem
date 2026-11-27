@@ -1,4 +1,5 @@
 import { CHECK_SLOTS, checkKey, parseHouseholdCheck } from './householdChecks';
+import { parseNenshiVisitFlag, parsePositiveInt } from './nenshiVisitAssignment';
 import * as XLSX from 'xlsx';
 import { Household, PastRecord, Transaction, FamilyMember, MasterOptions, TempleProfile, TempleInfo } from '../types';
 import { normalizeDateInput, normalizeFurigana } from './memorialCalculator';
@@ -64,6 +65,9 @@ export const HOUSEHOLD_MAPPING_FIELDS: ColumnMappingField[] = [
   { key: 'tanagyoMonthlyVisit', label: '棚経・月参り対象', description: '例: 対象 / 未対象', aliases: ['棚経・月参り対象', '棚経・月参り', '棚経月参り', '棚経対象', '棚経', '月参り', 'tanagyoMonthlyVisit'] },
   { key: 'tanagyoAddress', label: '棚経伺い先住所', description: '別居先や訪問先住所（空欄時は現住所）', aliases: ['棚経伺い先住所', '棚経訪問先住所', '棚経住所', '伺い先住所', 'tanagyoAddress'] },
   { key: 'tanagyoNotes', label: '棚経訪問特記', description: '訪問時間帯や注意点メモ', aliases: ['棚経訪問特記', '棚経特記', '棚経備考', 'tanagyoNotes'] },
+  { key: 'nenshiMonthlyVisit', label: '年始月参り対象', description: '例: 対象 / 未対象', aliases: ['年始月参り対象', '年始・月参り対象', '年始月参り', 'nenshiMonthlyVisit'] },
+  { key: 'nenshiMapNumber', label: '年始月参り訪問マップ番号', description: '例: 1, 2, 3（数値）', aliases: ['年始月参り訪問マップ番号', '年始月参りマップ番号', 'nenshiMapNumber'] },
+  { key: 'nenshiVisitOrder', label: '年始月参り訪問順番', description: '例: 1, 2, 3（数値）', aliases: ['年始月参り訪問順番', '年始月参り順番', 'nenshiVisitOrder'] },
   { key: 'notes', label: '備考 / メモ', description: '自由記入メモ', aliases: ['備考', 'メモ', '特記事項', '連絡事項', '注記', '備考欄', '特記'] },
   { key: 'createdDate', label: '作成日 (任意)', description: '例: 2026/04/01 (空欄時は取込日時)', aliases: ['作成日', '作成年月日', '登録日', 'createdDate', 'createdAt'] },
   { key: 'createdTime', label: '作成時間 (任意)', description: '例: 12:00:00 (空欄時は取込日時)', aliases: ['作成時間', '作成時刻', 'createdTime'] },
@@ -111,6 +115,9 @@ export const COMBINED_MAPPING_FIELDS: ColumnMappingField[] = [
   { key: 'tanagyoMonthlyVisit', label: '【檀家】棚経・月参り対象', description: '例: 対象 / 未対象', aliases: ['棚経・月参り対象', '棚経・月参り', '棚経月参り', '棚経対象', '棚経', '月参り', 'tanagyoMonthlyVisit'] },
   { key: 'tanagyoAddress', label: '【檀家】棚経伺い先住所', description: '別居先や訪問先住所', aliases: ['棚経伺い先住所', '棚経訪問先住所', '棚経住所', '伺い先住所', 'tanagyoAddress'] },
   { key: 'tanagyoNotes', label: '【檀家】棚経訪問特記', description: '訪問時間帯や特記', aliases: ['棚経訪問特記', '棚経特記', '棚経備考', 'tanagyoNotes'] },
+  { key: 'nenshiMonthlyVisit', label: '【檀家】年始月参り対象', description: '例: 対象 / 未対象', aliases: ['年始月参り対象', '年始・月参り対象', '年始月参り', 'nenshiMonthlyVisit'] },
+  { key: 'nenshiMapNumber', label: '【檀家】年始月参り訪問マップ番号', description: '例: 1, 2, 3（数値）', aliases: ['年始月参り訪問マップ番号', '年始月参りマップ番号', 'nenshiMapNumber'] },
+  { key: 'nenshiVisitOrder', label: '【檀家】年始月参り訪問順番', description: '例: 1, 2, 3（数値）', aliases: ['年始月参り訪問順番', '年始月参り順番', 'nenshiVisitOrder'] },
   // Past record part
   { key: 'dharmaName', label: '【故人】戒名 / 法名', required: true, description: '例: 釋慈光信士', aliases: ['戒名', '法名', '法号', '法名・戒名', '戒名・法名', '尊霊', '霊位'] },
   { key: 'secularName', label: '【故人】俗名 / 故人氏名', description: '例: 山田 花子', aliases: ['俗名', '本名', '故人名', '故人氏名', '亡者名'] },
@@ -706,6 +713,12 @@ export function convertTableToData(
       const tanagyoMonthlyVisit = tanagyoVal === '対象' || tanagyoVal === '棚経' || tanagyoVal === '月参り' || tanagyoVal === '有' || tanagyoVal === '1' || tanagyoVal.toLowerCase() === 'true' || (tanagyoVal.includes('対象') && !tanagyoVal.includes('未'));
       const tanagyoAddress = getCell(row, 'tanagyoAddress');
       const tanagyoNotes = getCell(row, 'tanagyoNotes');
+      const nenshiVal = getCell(row, 'nenshiMonthlyVisit');
+      const nenshiMonthlyVisit = parseNenshiVisitFlag(nenshiVal);
+      const nenshiMapNumberVal = getCell(row, 'nenshiMapNumber');
+      const nenshiMapNumber = parsePositiveInt(nenshiMapNumberVal);
+      const nenshiVisitOrderVal = getCell(row, 'nenshiVisitOrder');
+      const nenshiVisitOrder = parsePositiveInt(nenshiVisitOrderVal);
       const notes = getCell(row, 'notes');
 
       const rawCDate = normalizeAuditDate(getCell(row, 'createdDate'));
@@ -760,6 +773,9 @@ export function convertTableToData(
         if (tanagyoVal) existing.tanagyoMonthlyVisit = tanagyoMonthlyVisit;
         if (tanagyoAddress) existing.tanagyoAddress = tanagyoAddress;
         if (tanagyoNotes) existing.tanagyoNotes = tanagyoNotes;
+        if (nenshiVal) existing.nenshiMonthlyVisit = nenshiMonthlyVisit;
+        if (nenshiMapNumber !== undefined) existing.nenshiMapNumber = nenshiMapNumber;
+        if (nenshiVisitOrder !== undefined) existing.nenshiVisitOrder = nenshiVisitOrder;
         if (notes) existing.notes = existing.notes ? `${existing.notes} / ${notes}` : notes;
         existing.createdDate = existing.createdDate || createdDate;
         existing.createdTime = existing.createdTime || createdTime;
@@ -866,6 +882,9 @@ export function convertTableToData(
           tanagyoMonthlyVisit,
           tanagyoAddress: tanagyoAddress || undefined,
           tanagyoNotes: tanagyoNotes || undefined,
+          nenshiMonthlyVisit,
+          nenshiMapNumber,
+          nenshiVisitOrder,
           notes,
           qrToken: `QR-${id}-${Date.now().toString(36).toUpperCase()}`,
           familyMembers: [...bufferedMembers],
@@ -1106,6 +1125,10 @@ export function convertTableToData(
       const tanagyoMonthlyVisit = tanagyoVal === '対象' || tanagyoVal === '棚経' || tanagyoVal === '月参り' || tanagyoVal === '有' || tanagyoVal === '1' || tanagyoVal.toLowerCase() === 'true' || (tanagyoVal.includes('対象') && !tanagyoVal.includes('未'));
       const tanagyoAddress = getCell(row, 'tanagyoAddress');
       const tanagyoNotes = getCell(row, 'tanagyoNotes');
+      const nenshiVal = getCell(row, 'nenshiMonthlyVisit');
+      const nenshiMonthlyVisit = parseNenshiVisitFlag(nenshiVal);
+      const nenshiMapNumber = parsePositiveInt(getCell(row, 'nenshiMapNumber'));
+      const nenshiVisitOrder = parsePositiveInt(getCell(row, 'nenshiVisitOrder'));
       const rawFee1 = getCell(row, 'fee1Amount');
       const rawFee2 = getCell(row, 'fee2Amount');
       const rawFee3 = getCell(row, 'fee3Amount');
@@ -1217,6 +1240,9 @@ export function convertTableToData(
           tanagyoMonthlyVisit,
           tanagyoAddress: tanagyoAddress || undefined,
           tanagyoNotes: tanagyoNotes || undefined,
+          nenshiMonthlyVisit,
+          nenshiMapNumber,
+          nenshiVisitOrder,
           fee1Amount,
           fee2Amount,
           fee3Amount,
@@ -1246,6 +1272,9 @@ export function convertTableToData(
           if (tanagyoVal) h.tanagyoMonthlyVisit = tanagyoMonthlyVisit;
           if (tanagyoAddress) h.tanagyoAddress = tanagyoAddress;
           if (tanagyoNotes) h.tanagyoNotes = tanagyoNotes;
+          if (nenshiVal) h.nenshiMonthlyVisit = nenshiMonthlyVisit;
+          if (nenshiMapNumber !== undefined) h.nenshiMapNumber = nenshiMapNumber;
+          if (nenshiVisitOrder !== undefined) h.nenshiVisitOrder = nenshiVisitOrder;
           if (fee1Amount !== undefined) {
             h.fee1Amount = fee1Amount;
             h.fee1 = fee1Amount;

@@ -1,5 +1,6 @@
 import { HouseholdChecks } from './HouseholdChecks';
 import { setTanagyoParticipation } from '../utils/tanagyoAssignment';
+import { setNenshiParticipation, parsePositiveInt } from '../utils/nenshiVisitAssignment';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2, Building2, UserCheck, Calendar, Clock, ScrollText, Coins, Sparkles } from 'lucide-react';
 import { Household, HouseholdType, HouseholdStatus, FamilyMember, MasterOptions, TempleProfile, Priest, PastRecord } from '../types';
@@ -73,6 +74,9 @@ export const HouseholdModal: React.FC<HouseholdModalProps> = ({
     tanagyoOrder: undefined,
     tanagyoAddress: '',
     tanagyoNotes: '',
+    nenshiMonthlyVisit: false,
+    nenshiMapNumber: undefined,
+    nenshiVisitOrder: undefined,
     familyMembers: [],
   });
 
@@ -142,6 +146,9 @@ export const HouseholdModal: React.FC<HouseholdModalProps> = ({
         tanagyoMonthlyVisit: false,
         tanagyoAddress: '',
         tanagyoNotes: '',
+        nenshiMonthlyVisit: false,
+        nenshiMapNumber: undefined,
+        nenshiVisitOrder: undefined,
         createdAt: new Date().toISOString().split('T')[0],
       });
       setFamilyMembers([]);
@@ -234,6 +241,11 @@ export const HouseholdModal: React.FC<HouseholdModalProps> = ({
       tanagyoOrder: formData.tanagyoOrder !== undefined && formData.tanagyoOrder !== null && !isNaN(Number(formData.tanagyoOrder)) && Number(formData.tanagyoOrder) > 0 ? Number(formData.tanagyoOrder) : undefined,
       tanagyoAddress: formData.tanagyoAddress || '',
       tanagyoNotes: formData.tanagyoNotes || '',
+      nenshiMonthlyVisit: !!formData.nenshiMonthlyVisit,
+      nenshiMapNumber: formData.nenshiMonthlyVisit ? parsePositiveInt(formData.nenshiMapNumber) : undefined,
+      nenshiVisitOrder: formData.nenshiMonthlyVisit ? parsePositiveInt(formData.nenshiVisitOrder) : undefined,
+      latitude: formData.latitude,
+      longitude: formData.longitude,
       createdAt: formData.createdAt || new Date().toISOString().split('T')[0],
     };
 
@@ -783,6 +795,68 @@ export const HouseholdModal: React.FC<HouseholdModalProps> = ({
                       className="w-full bg-white border border-[#D1CEC7] px-3 py-1.5 text-[#2D2D2D] focus:border-[#1A1A1A] focus:outline-none"
                     />
                   </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section: 年始・月参り 訪問マップ設定 */}
+          <div className="bg-indigo-50/40 p-4 border border-indigo-200 space-y-3">
+            <div className="flex items-center justify-between border-b border-indigo-200 pb-2">
+              <h3 className="text-xs font-serif font-bold text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                <span>年始・月廻り等 訪問マップ設定</span>
+              </h3>
+              <label className="flex items-center space-x-2 cursor-pointer bg-white px-3 py-1 border border-indigo-200 hover:border-indigo-700 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={!!formData.nenshiMonthlyVisit}
+                  onChange={(e) => setFormData(setNenshiParticipation(formData, e.target.checked))}
+                  className="w-4 h-4 accent-indigo-700"
+                />
+                <span className="font-bold text-xs text-indigo-950">年始月参り対象</span>
+              </label>
+            </div>
+
+            {formData.nenshiMonthlyVisit && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white p-3 border border-indigo-100">
+                <div>
+                  <label className="block font-bold text-indigo-950 mb-1">
+                    年始月参り訪問マップ番号
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="例: 1, 2, 3"
+                    value={formData.nenshiMapNumber ?? ''}
+                    onChange={(e) => {
+                      const nextMap = parsePositiveInt(e.target.value);
+                      setFormData({
+                        ...formData,
+                        nenshiMapNumber: nextMap,
+                        nenshiVisitOrder: nextMap !== formData.nenshiMapNumber ? undefined : formData.nenshiVisitOrder,
+                      });
+                    }}
+                    className="w-full bg-[#FDFCFB] border border-indigo-300 px-3 py-1.5 text-xs font-bold font-mono text-[#1A1A1A] focus:border-indigo-700 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-[#777777] mt-0.5">
+                    ※訪問マップ画面で地図上から一括割当も可能です。
+                  </p>
+                </div>
+                <div>
+                  <label className="block font-bold text-indigo-950 mb-1">
+                    年始月参り訪問順番
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="例: 1, 2, 3"
+                    value={formData.nenshiVisitOrder ?? ''}
+                    onChange={(e) => setFormData({ ...formData, nenshiVisitOrder: parsePositiveInt(e.target.value) })}
+                    className="w-full bg-[#FDFCFB] border border-indigo-300 px-3 py-1.5 text-xs font-bold font-mono text-[#1A1A1A] focus:border-indigo-700 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-[#777777] mt-0.5">
+                    ※伺い先住所は棚経伺い先住所（未設定時は世帯住所）を優先使用します。
+                  </p>
                 </div>
               </div>
             )}

@@ -9,6 +9,7 @@ import {
 } from '../utils/accountingCategoryUtils';
 import { HouseholdChecks } from './HouseholdChecks';
 import { setTanagyoParticipation } from '../utils/tanagyoAssignment';
+import { setNenshiParticipation, parsePositiveInt } from '../utils/nenshiVisitAssignment';
 import { showYagoInList } from '../utils/householdYago';
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
@@ -79,6 +80,7 @@ export type ListColumnKey =
   | 'checks'
   | 'fee'            // 集金
   | 'tanagyo'        // 棚経
+  | 'nenshi'         // 年始月参り
   | 'notes'          // 備考
   | 'pastCount'      // 精霊数
   | 'accountingCount';// 会計記録数
@@ -105,6 +107,7 @@ export const DEFAULT_LIST_COLUMNS: ListColumnConfig[] = [
   { key: 'checks', label: 'チェック項目', description: '寺院ごとのチェック項目を切り替えて表示', enabled: true },
   { key: 'fee', label: '集金', description: '護持会費等の集金金額入力', enabled: true },
   { key: 'tanagyo', label: '棚経', description: '棚経伺い対象・希望状況', enabled: true },
+  { key: 'nenshi', label: '年始月参り', description: '年始・月参り対象チェックおよび訪問マップ番号・順番', enabled: true },
   { key: 'familyHeadName', label: '世帯主名', description: '世帯主の氏名（施主名と別の場合等）', enabled: false },
   { key: 'notes', label: '備考', description: '世帯の備考メモ', enabled: false },
   { key: 'pastCount', label: '精霊数', description: '紐づく過去帳（物故者）の登録件数', enabled: false },
@@ -124,6 +127,7 @@ export type SortKey =
   | 'isSegakiToba'
   | 'tobaApplication'
   | 'tanagyoMonthlyVisit'
+  | 'nenshiMonthlyVisit'
   | 'feeAmount'
   | 'phone'
   | 'mobile'
@@ -205,7 +209,7 @@ interface HouseholdListProps {
 }
 
 interface BatchChangeRequest {
-  field: 'district' | 'householdType' | 'status' | 'isSegakiToba' | 'tobaApplication' | 'tanagyoMonthlyVisit';
+  field: 'district' | 'householdType' | 'status' | 'isSegakiToba' | 'tobaApplication' | 'tanagyoMonthlyVisit' | 'nenshiMonthlyVisit';
   fieldName: string;
   newValue: any;
   displayValue: string;
@@ -564,6 +568,7 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
   const [districtFilter, setDistrictFilter] = useState<string>('ALL');
   const [tobaFilter, setTobaFilter] = useState<'ALL' | 'checked' | 'unchecked'>('ALL');
   const [tanagyoFilter, setTanagyoFilter] = useState<'ALL' | 'checked' | 'unchecked'>('ALL');
+  const [nenshiFilter, setNenshiFilter] = useState<'ALL' | 'checked' | 'unchecked'>('ALL');
 
   // Sort state with safeStorage persistence
   const [internalSortKey, setInternalSortKey] = useState<SortKey>(() => {
@@ -1120,6 +1125,16 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
           : !isTanagyo;
       if (!matchesTanagyo) return false;
 
+      // 年始・月参り Filter
+      const isNenshi = Boolean(h.nenshiMonthlyVisit);
+      const matchesNenshi =
+        nenshiFilter === 'ALL'
+          ? true
+          : nenshiFilter === 'checked'
+          ? isNenshi
+          : !isNenshi;
+      if (!matchesNenshi) return false;
+
       const term = (searchTerm || '').trim().toLowerCase();
       if (!term) {
         return true;
@@ -1171,7 +1186,7 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
 
       return matchesSearch;
     });
-  }, [households, excludedIds, showExcludedMode, searchTerm, typeFilter, statusFilter, districtFilter, tobaFilter, activeTobaType, tanagyoFilter, pastRecords, templeInfo?.bonSeason]);
+  }, [households, excludedIds, showExcludedMode, searchTerm, typeFilter, statusFilter, districtFilter, tobaFilter, activeTobaType, tanagyoFilter, nenshiFilter, pastRecords, templeInfo?.bonSeason]);
 
   // Sorted households list based on sortKey and sortOrder
   const sortedHouseholds = useMemo(() => {
@@ -1334,7 +1349,7 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
   // Batch Change Handlers for Table columns (役職, 区分１, 区分２, 塔婆申込, 棚経)
   const handleTriggerFieldChange = (
     household: Household,
-    field: 'district' | 'householdType' | 'status' | 'isSegakiToba' | 'tobaApplication' | 'tanagyoMonthlyVisit',
+    field: 'district' | 'householdType' | 'status' | 'isSegakiToba' | 'tobaApplication' | 'tanagyoMonthlyVisit' | 'nenshiMonthlyVisit',
     newValue: any,
     fieldName: string,
     displayValue: string,
@@ -1367,6 +1382,8 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
         onEditHousehold(updated);
       } else if (field === 'tanagyoMonthlyVisit') {
         onEditHousehold(setTanagyoParticipation(household, newValue));
+      } else if (field === 'nenshiMonthlyVisit') {
+        onEditHousehold(setNenshiParticipation(household, newValue));
       } else if (field === 'isSegakiToba') {
         const updated = toggleHouseholdSponsorSegakiToba(household, newValue);
         onEditHousehold(updated);
@@ -1393,6 +1410,7 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
         }, undefined, hhTemple);
       }
       if (field === 'tanagyoMonthlyVisit') return setTanagyoParticipation(h, newValue);
+      if (field === 'nenshiMonthlyVisit') return setNenshiParticipation(h, newValue);
       if (field === 'isSegakiToba') {
         return toggleHouseholdSponsorSegakiToba(h, newValue);
       }
@@ -1906,6 +1924,24 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
                 <option value="unchecked">棚経対象外</option>
               </select>
             </div>
+
+            {/* 年始・月参り */}
+            <div className="flex items-center space-x-1 shrink-0">
+              <span className="text-xs text-[#666666] font-bold whitespace-nowrap">年始月参り:</span>
+              <select
+                value={nenshiFilter}
+                onChange={(e) => setNenshiFilter(e.target.value as any)}
+                className={`border rounded-none px-2 py-1.5 text-xs focus:border-[#1A1A1A] focus:outline-none transition-colors cursor-pointer ${
+                  nenshiFilter !== 'ALL'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 font-bold'
+                    : 'bg-[#F9F7F2] border-[#D1CEC7] text-[#2D2D2D]'
+                }`}
+              >
+                <option value="ALL">全て</option>
+                <option value="checked">年始月参り対象</option>
+                <option value="unchecked">対象外</option>
+              </select>
+            </div>
           </div>
 
           {/* 2行目: 全選択/解除、該当数⚫️件、一括印刷選択中⚫️件、抽出外レコード表示（⚫️件）、抽出解除 */}
@@ -2291,6 +2327,22 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
                           >
                             棚経
                             {sortKey === 'tanagyoMonthlyVisit' ? (
+                              sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#D4AF37] inline ml-1" /> : <ArrowDown className="w-3 h-3 text-[#D4AF37] inline ml-1" />
+                            ) : (
+                              <ArrowUpDown className="w-3 h-3 text-[#777777] inline ml-1" />
+                            )}
+                          </th>
+                        );
+                      case 'nenshi':
+                        return (
+                          <th
+                            key="nenshi"
+                            onClick={() => handleSort('nenshiMonthlyVisit')}
+                            className="sticky top-0 bg-[#1A1A1A] px-1.5 py-2.5 font-bold tracking-wider cursor-pointer hover:bg-[#2A2A2A] transition-colors text-center whitespace-nowrap"
+                            title="年始月参り対象およびマップ番号・順番で並べ替え"
+                          >
+                            年始月参り
+                            {sortKey === 'nenshiMonthlyVisit' ? (
                               sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#D4AF37] inline ml-1" /> : <ArrowDown className="w-3 h-3 text-[#D4AF37] inline ml-1" />
                             ) : (
                               <ArrowUpDown className="w-3 h-3 text-[#777777] inline ml-1" />
@@ -2699,6 +2751,41 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
                                     <span className="font-bold text-xs">{household.tanagyoMonthlyVisit ? '✓' : '＋'}</span>
                                     <span>{household.tanagyoMonthlyVisit ? '棚経対象' : '対象外'}</span>
                                   </button>
+                                </td>
+                              );
+                            case 'nenshi':
+                              return (
+                                <td key="nenshi" className="px-1.5 py-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const nextVal = !household.nenshiMonthlyVisit;
+                                        handleTriggerFieldChange(
+                                          household,
+                                          'nenshiMonthlyVisit',
+                                          nextVal,
+                                          '年始月参り対象',
+                                          nextVal ? '年始月参り対象（有）' : '対象外（無）'
+                                        );
+                                      }}
+                                      className={`px-2 py-1 text-xs font-sans font-bold transition-colors border flex items-center space-x-1 mx-auto cursor-pointer ${
+                                        household.nenshiMonthlyVisit
+                                          ? 'bg-indigo-950 text-indigo-200 border-indigo-400 hover:bg-indigo-900'
+                                          : 'bg-white text-[#888888] border-[#D1CEC7] hover:border-[#1A1A1A] hover:text-[#1A1A1A]'
+                                      }`}
+                                      title={household.nenshiMonthlyVisit ? '年始月参り: 対象（クリックで切替）' : '年始月参り: 対象外（クリックで切替）'}
+                                    >
+                                      <span className="font-bold text-xs">{household.nenshiMonthlyVisit ? '✓' : '＋'}</span>
+                                      <span>{household.nenshiMonthlyVisit ? '年始月参り' : '対象外'}</span>
+                                    </button>
+                                    {household.nenshiMonthlyVisit && (household.nenshiMapNumber || household.nenshiVisitOrder) && (
+                                      <span className="text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-1 py-0.2">
+                                        {household.nenshiMapNumber ? `M${household.nenshiMapNumber}` : '未割当'}
+                                        {household.nenshiVisitOrder ? ` #${household.nenshiVisitOrder}` : ''}
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                               );
                             case 'notes':
@@ -3367,6 +3454,52 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
                           </div>
                         )}
                       </div>
+
+                      {/* 年始月参り（訪問マップ番号・訪問順番） */}
+                      <div className="space-y-2 p-2.5 bg-indigo-50/40 border border-indigo-200">
+                        <label className="flex items-center space-x-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!inlineHouseholdForm.nenshiMonthlyVisit}
+                            onChange={(e) => setInlineHouseholdForm(setNenshiParticipation(inlineHouseholdForm, e.target.checked))}
+                            className="w-4 h-4 accent-indigo-700"
+                          />
+                          <span className="font-bold text-xs text-indigo-950">年始月参り対象</span>
+                        </label>
+                        {inlineHouseholdForm.nenshiMonthlyVisit && (
+                          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-indigo-200/70">
+                            <div>
+                              <label className="block text-[10px] font-bold text-indigo-900 mb-0.5">年始月参り訪問マップ番号</label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="例: 1"
+                                value={inlineHouseholdForm.nenshiMapNumber ?? ''}
+                                onChange={(e) => {
+                                  const nextMap = parsePositiveInt(e.target.value);
+                                  setInlineHouseholdForm({
+                                    ...inlineHouseholdForm,
+                                    nenshiMapNumber: nextMap,
+                                    nenshiVisitOrder: nextMap !== inlineHouseholdForm.nenshiMapNumber ? undefined : inlineHouseholdForm.nenshiVisitOrder,
+                                  });
+                                }}
+                                className="w-full bg-white border border-indigo-300 p-1.5 text-xs text-[#1A1A1A] font-mono text-center"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-indigo-900 mb-0.5">年始月参り訪問順番</label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="例: 1"
+                                value={inlineHouseholdForm.nenshiVisitOrder ?? ''}
+                                onChange={(e) => setInlineHouseholdForm({ ...inlineHouseholdForm, nenshiVisitOrder: parsePositiveInt(e.target.value) })}
+                                className="w-full bg-white border border-indigo-300 p-1.5 text-xs text-[#1A1A1A] font-mono text-center"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -3499,6 +3632,27 @@ export const HouseholdList: React.FC<HouseholdListProps> = ({
                             )}
                           </div>
                         )}
+                      </div>
+
+                      <div className="space-y-1 bg-indigo-50/40 p-2 border border-indigo-200">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-1.5">
+                            <span className="text-[#666666] font-bold text-xs">年始月参り:</span>
+                            {currentIndividualHousehold.nenshiMonthlyVisit ? (
+                              <span className="px-2 py-0.5 bg-indigo-900 text-indigo-100 font-bold text-[10px]">
+                                ✓ 対象
+                              </span>
+                            ) : (
+                              <span className="text-[#888888] text-[11px]">対象外</span>
+                            )}
+                          </div>
+                          {currentIndividualHousehold.nenshiMonthlyVisit && (
+                            <span className="text-[11px] font-bold font-mono text-indigo-900 bg-white border border-indigo-200 px-1.5 py-0.5">
+                              {currentIndividualHousehold.nenshiMapNumber ? `マップ ${currentIndividualHousehold.nenshiMapNumber}` : 'マップ未割当'}
+                              {currentIndividualHousehold.nenshiVisitOrder ? ` / No.${currentIndividualHousehold.nenshiVisitOrder}` : ''}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </>

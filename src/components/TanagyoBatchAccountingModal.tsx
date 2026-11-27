@@ -78,7 +78,6 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
   const [filterPriest, setFilterPriest] = useState<string>('ALL');
   const [filterDate, setFilterDate] = useState<string>('ALL');
   const [filterTemple, setFilterTemple] = useState<string>('ALL');
-  const [hideAlreadyRecorded, setHideAlreadyRecorded] = useState<boolean>(false);
 
   // 寺院情報設定（区分・勘定科目マスタ）で登録されている収入勘定科目を完全解決
   const incomeCategories = useMemo(() => {
@@ -224,15 +223,7 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
     // 1. 棚経対象の檀家を抽出
     const tanagyoList = households.filter((h) => !!h.tanagyoMonthlyVisit);
 
-    // 2. 出納帳の既存棚経データを検出用マップ（householdId -> 登録金額）
-    const existingTxMap = new Map<string, number>();
-    transactions.forEach((tx) => {
-      if (tx.householdId && (tx.notes?.includes('棚経') || tx.category?.includes('棚経') || tx.category?.includes('布施'))) {
-        existingTxMap.set(tx.householdId, (existingTxMap.get(tx.householdId) || 0) + (tx.amount || 0));
-      }
-    });
-
-    // 3. 各世帯を「担当僧侶別」→「日付順」→「順番順」に並び替え
+    // 2. 各世帯を「担当僧侶別」→「日付順」→「順番順」に並び替え
     const sorted = [...tanagyoList].sort((a, b) => {
       // 担当僧侶
       const priestA = a.tanagyoPriestName || '未割当';
@@ -271,10 +262,8 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
       incomeCategories[0] ||
       '';
 
-    // 4. 行状態の生成
-    const initialRows: HouseholdRowState[] = sorted.map((h, idx) => {
-      const already = existingTxMap.has(h.id);
-      const existingAmt = existingTxMap.get(h.id);
+    // 3. 行状態の生成
+    const initialRows: HouseholdRowState[] = sorted.map((h) => {
       return {
         householdId: h.id,
         // 会計登録は操作者が明示的に選んだ世帯だけを対象とする
@@ -290,13 +279,13 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
         amount: 10000, // 標準的な棚経供養料初期値（一括変更可能）
         category: initialCategory,
         notes: batchNotes || 'お盆棚経供養料',
-        alreadyRecorded: already,
-        existingAmount: existingAmt,
+        alreadyRecorded: false,
+        existingAmount: undefined,
       };
     });
 
     setRows(previous => reconcileTanagyoAccounting(previous, initialRows));
-  }, [isOpen, households, transactions]);
+  }, [isOpen, households]);
 
   // 利用可能な担当僧侶一覧（フィルター用）
   const priestFilterOptions = useMemo(() => {
@@ -358,10 +347,9 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
       if (filterPriest !== 'ALL' && r.priestName !== filterPriest) return false;
       if (filterDate !== 'ALL' && r.date !== filterDate) return false;
       if (filterTemple !== 'ALL' && (r.templeId || 'temple-main') !== filterTemple) return false;
-      if (hideAlreadyRecorded && r.alreadyRecorded) return false;
       return true;
     });
-  }, [rows, filterPriest, filterDate, filterTemple, hideAlreadyRecorded]);
+  }, [rows, filterPriest, filterDate, filterTemple]);
 
   // 全選択 / 全解除
   const handleToggleSelectAll = (checked: boolean) => {
@@ -716,16 +704,6 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
               )}
 
               <button type="button" onClick={() => setRows(resetTanagyoAccountingSelection)} disabled={!rows.some(r => r.selected)} className="px-3 py-1 border border-[#8C2D19] text-[#8C2D19] bg-white font-bold rounded-xs disabled:opacity-40 disabled:cursor-not-allowed" title="表示で絞り込まれている世帯も含め、対象チェックをすべて外します。入力金額と登録済み会計は変更しません。">チェックをリセット</button>
-              {/* 未計上のみ表示 */}
-              <label className="flex items-center gap-1 cursor-pointer ml-1 font-bold text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={hideAlreadyRecorded}
-                  onChange={(e) => setHideAlreadyRecorded(e.target.checked)}
-                  className="rounded-xs text-[#8C2D19] focus:ring-[#8C2D19]"
-                />
-                <span>未計上のみ表示</span>
-              </label>
             </div>
 
             <div className="text-gray-500 font-bold">
@@ -757,13 +735,12 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
                 <th className="p-2 min-w-[140px]">住所</th>
                 <th className="p-2 w-32 text-right">金額 (円)</th>
                 <th className="p-2 min-w-[150px]">個別摘要</th>
-                <th className="p-2 w-20 text-center">出納状態</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="p-8 text-center text-gray-500 font-bold">
+                  <td colSpan={10} className="p-8 text-center text-gray-500 font-bold">
                     条件に一致する棚経対象世帯がありません。
                   </td>
                 </tr>
@@ -890,22 +867,6 @@ export const TanagyoBatchAccountingModal: React.FC<TanagyoBatchAccountingModalPr
                             : 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
                         }`}
                       />
-                    </td>
-
-                    {/* 出納状態バッジ */}
-                    <td className="p-2 text-center">
-                      {row.alreadyRecorded ? (
-                        <span
-                          className="px-1.5 py-0.5 bg-green-100 text-green-800 font-bold text-[10px] rounded-xs border border-green-300 whitespace-nowrap"
-                          title={`出納帳に計上済 (¥${(row.existingAmount || 0).toLocaleString()})`}
-                        >
-                          計上済
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 bg-gray-100 text-gray-500 font-bold text-[10px] rounded-xs whitespace-nowrap">
-                          未計上
-                        </span>
-                      )}
                     </td>
                   </tr>
                 ))

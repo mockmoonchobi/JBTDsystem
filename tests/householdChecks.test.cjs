@@ -7,6 +7,7 @@ const XLSX=require('xlsx');let captured;XLSX.writeFile=wb=>{captured=wb};
 const {exportToExcel,importFromExcel}=require('../src/utils/excelUtils.ts');
 const {EMPTY_TEMPLE_INFO,EMPTY_MASTER_OPTIONS}=require('../src/data/initialData.ts');
 const {CHECK_HEADERS,CHECK_LABEL_HEADERS,checkedLabels,parseHouseholdCheck}=require('../src/utils/householdChecks.ts');
+const {NENSHI_HEADERS}=require('../src/utils/nenshiVisitAssignment.ts');
 const {convertTableToData,autoMapColumns,HOUSEHOLD_MAPPING_FIELDS}=require('../src/utils/externalImportUtils.ts');
 const temples=[{...EMPTY_TEMPLE_INFO,id:'temple-main',isMain:true,name:'本寺',checkLabel1:'領収済',checkLabel2:'後日郵送',checkLabel3:'連絡必要'},{...EMPTY_TEMPLE_INFO,id:'temple-sub-K1-test',isMain:false,name:'兼務寺',checkLabel1:'案内済',checkLabel2:'',checkLabel3:'確認済'}];
 const households=Array.from({length:8},(_,i)=>({id:(i%2?'K1':'DK')+'-0100'+i,templeId:temples[i%2].id,familyHead:'テスト'+i,familyMembers:[],check1:!!(i&1),check2:!!(i&2),check3:!!(i&4)}));
@@ -31,7 +32,7 @@ test('legacy Sheets extend check columns atomically while preserving deleted row
  const read=()=>importFromSheets('token','test-sheet',{requireCompleteSchema:true,readOnly:true});
  try{
  await publish(households);
- const hh=mock.sheets.get('檀家名簿');strip(hh.rows,CHECK_HEADERS);
+ const hh=mock.sheets.get('檀家名簿');strip(hh.rows,[...CHECK_HEADERS,...NENSHI_HEADERS]);
  const tm=mock.sheets.get('寺院一覧（本寺・兼務）');strip(tm.rows,CHECK_LABEL_HEADERS);
  const deleted=[...hh.rows[1]];deleted[0]='DK-09990';const flag=hh.rows[0].indexOf('__JBTD削除済');assert(flag>=0);deleted[flag]='1';hh.rows.push(deleted);
  const legacy=await read();assert(legacy.households.every(h=>h.check1===false&&h.check2===false&&h.check3===false));
@@ -42,7 +43,7 @@ test('legacy Sheets extend check columns atomically while preserving deleted row
 test('Excel combined/single temple export and legacy import preserve check fields',async()=>{
  const read=()=>importFromExcel({arrayBuffer:async()=>XLSX.write(captured,{type:'buffer',bookType:'xlsx'})});
  exportToExcel(temples[0],households,[],[],[],EMPTY_MASTER_OPTIONS,undefined,[],temples);check(await read());
- for(const name of ['檀家名簿','寺院一覧（本寺・兼務）']){const rows=XLSX.utils.sheet_to_json(captured.Sheets[name],{header:1});strip(rows,[...CHECK_HEADERS,...CHECK_LABEL_HEADERS]);captured.Sheets[name]=XLSX.utils.aoa_to_sheet(rows);}
+ for(const name of ['檀家名簿','寺院一覧（本寺・兼務）']){const rows=XLSX.utils.sheet_to_json(captured.Sheets[name],{header:1});strip(rows,[...CHECK_HEADERS,...NENSHI_HEADERS,...CHECK_LABEL_HEADERS]);captured.Sheets[name]=XLSX.utils.aoa_to_sheet(rows);}
  const legacy=await read();assert(legacy.households.every(h=>h.check1===false));
  exportToExcel(temples[0],households,[],[],[],EMPTY_MASTER_OPTIONS,undefined,[],temples,{targetTempleId:temples[1].id});
  const single=await read();assert(single.households.every(h=>h.check1===true));assert.equal(single.temples[0].checkLabel1,'案内済');

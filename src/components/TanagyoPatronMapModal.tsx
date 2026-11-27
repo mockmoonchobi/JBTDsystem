@@ -460,6 +460,18 @@ export const TanagyoPatronMapModal: React.FC<TanagyoPatronMapModalProps> = ({
     [priests]
   );
 
+  // 世帯の緯度・経度のみを更新（棚経対象フラグや割当情報には一切触れない）
+  const updateHouseholdCoordinates = (
+    householdId: string,
+    latitude?: number,
+    longitude?: number
+  ) => {
+    setLocalHouseholds((prev) =>
+      prev.map((h) => (h.id === householdId ? { ...h, latitude, longitude } : h))
+    );
+    setHasChanges(true);
+  };
+
   // 世帯の割当情報更新ハンドラ
   const updateHouseholdAssignment = (
     householdId: string,
@@ -939,10 +951,7 @@ export const TanagyoPatronMapModal: React.FC<TanagyoPatronMapModalProps> = ({
 
         // ドラッグした正確な位置をこの世帯の緯度経度として保存し、ローカル永続キャッシュにも即時同期
         savePinCoordToCache(h.id, newLat, newLng);
-        updateHouseholdAssignment(h.id, {
-          latitude: newLat,
-          longitude: newLng,
-        });
+        updateHouseholdCoordinates(h.id, newLat, newLng);
 
         // ドラッグ直後のクリック発火を防止
         setTimeout(() => {
@@ -1040,10 +1049,7 @@ export const TanagyoPatronMapModal: React.FC<TanagyoPatronMapModalProps> = ({
             e.preventDefault();
             e.stopPropagation();
             removePinCoordFromCache(h.id);
-            updateHouseholdAssignment(h.id, {
-              latitude: undefined,
-              longitude: undefined,
-            });
+            updateHouseholdCoordinates(h.id, undefined, undefined);
             marker.closePopup();
           };
         }

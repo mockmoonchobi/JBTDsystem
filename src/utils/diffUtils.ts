@@ -28,6 +28,9 @@ export const FIELD_LABELS: Record<string, Record<string, string>> = {
     tanagyoOrder: '棚経巡回順',
     tanagyoAddress: '棚経訪問先住所',
     tanagyoNotes: '棚経備考',
+    nenshiMonthlyVisit: '年始月参り対象',
+    nenshiMapNumber: '年始月参り訪問マップ番号',
+    nenshiVisitOrder: '年始月参り訪問順番',
   },
   pastRecord: {
     dharmaName: '戒名・法名',

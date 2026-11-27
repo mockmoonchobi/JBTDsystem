@@ -83,6 +83,9 @@ export interface Household {
   tanagyoPriestId?: string; // 担当僧侶ID
   tanagyoPriestName?: string; // 担当僧侶名
   tanagyoOrder?: number; // 訪問順序
+  nenshiMonthlyVisit?: boolean; // 年始月参り対象
+  nenshiMapNumber?: number; // 年始月参り訪問マップ番号
+  nenshiVisitOrder?: number; // 年始月参り訪問順番
   latitude?: number; // カスタム緯度（地図ピン手動調整位置 または 正確な緯度）
   longitude?: number; // カスタム経度（地図ピン手動調整位置 または 正確な経度）
   createdAt: string;

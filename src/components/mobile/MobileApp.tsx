@@ -10,7 +10,7 @@ import {
   Transaction,
   Priest 
 } from '../../types';
-import { Calendar, ListTodo, Navigation } from 'lucide-react';
+import { Calendar, ListTodo, Navigation, MapPin } from 'lucide-react';
 import { MobileHeader } from './MobileHeader';
 import { MobileBottomNav, MobileTab } from './MobileBottomNav';
 import { MobileHouseholdView } from './MobileHouseholdView';
@@ -18,6 +18,7 @@ import { MobileKakochoView } from './MobileKakochoView';
 import { MobileCalendarView } from './MobileCalendarView';
 import { MobileTodoView } from './MobileTodoView';
 import { MobileTanagyoView } from './MobileTanagyoView';
+import { MobileNenshiView } from './MobileNenshiView';
 import { MobileReceptionView } from './MobileReceptionView';
 import { MobileServiceModal } from './MobileServiceModal';
 import { MobileKakochoModal } from './MobileKakochoModal';
@@ -89,7 +90,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   onTriggerManualSync,
 }) => {
   const [activeTab, setActiveTab] = useState<MobileTab>('households');
-  const [scheduleSubTab, setScheduleSubTab] = useState<'calendar' | 'todos' | 'tanagyo'>('calendar');
+  const [scheduleSubTab, setScheduleSubTab] = useState<'calendar' | 'todos' | 'tanagyo' | 'nenshi'>('calendar');
   const todayStr = getTodayDateString();
 
   // Resolved list of all households and past records for lookups / modals
@@ -132,6 +133,11 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   // Assigned tanagyo count
   const tanagyoAssignedCount = useMemo(() => {
     return effectiveAllHouseholds.filter((h) => !!h.tanagyoMonthlyVisit && !!h.tanagyoDate).length;
+  }, [effectiveAllHouseholds]);
+
+  // Assigned nenshi count
+  const nenshiAssignedCount = useMemo(() => {
+    return effectiveAllHouseholds.filter((h) => !!h.nenshiMonthlyVisit && !!h.nenshiMapNumber).length;
   }, [effectiveAllHouseholds]);
 
   // Trigger service booking from Household
@@ -213,7 +219,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
           <div className="flex flex-col min-h-[calc(100vh-8rem)]">
             {/* Top Sub-tab Switcher directly under Header */}
             <div className="px-3 py-2 bg-[#F5F2EB] border-b border-[#D1CEC7] shadow-2xs">
-              <div className="grid grid-cols-3 p-1 bg-[#E5E0D5] rounded-xs font-bold text-xs sm:text-sm gap-1">
+              <div className="grid grid-cols-4 p-1 bg-[#E5E0D5] rounded-xs font-bold text-xs gap-1">
                 <button
                   type="button"
                   onClick={() => setScheduleSubTab('calendar')}
@@ -223,10 +229,10 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  <Calendar className="w-4 h-4" />
-                  <span className="text-xs sm:text-sm font-bold">予定</span>
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold">予定</span>
                   {upcomingServices.length > 0 && (
-                    <span className="px-1.5 py-0.2 bg-[#8C2D19] text-white text-[10px] font-bold rounded-full">
+                    <span className="px-1 py-0.2 bg-[#8C2D19] text-white text-[9px] font-bold rounded-full">
                       {upcomingServices.length}
                     </span>
                   )}
@@ -241,10 +247,10 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  <ListTodo className="w-4 h-4" />
-                  <span className="text-xs sm:text-sm font-bold">ToDo</span>
+                  <ListTodo className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold">ToDo</span>
                   {pendingTodos.length > 0 && (
-                    <span className="px-1.5 py-0.2 bg-[#D4AF37] text-[#1A1A1A] text-[10px] font-bold rounded-full">
+                    <span className="px-1 py-0.2 bg-[#D4AF37] text-[#1A1A1A] text-[9px] font-bold rounded-full">
                       {pendingTodos.length}
                     </span>
                   )}
@@ -259,11 +265,29 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  <Navigation className="w-4 h-4" />
-                  <span className="text-xs sm:text-sm font-bold">棚経</span>
+                  <Navigation className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold">棚経</span>
                   {tanagyoAssignedCount > 0 && (
-                    <span className="px-1.5 py-0.2 bg-[#2563EB] text-white text-[10px] font-bold rounded-full">
+                    <span className="px-1 py-0.2 bg-[#2563EB] text-white text-[9px] font-bold rounded-full">
                       {tanagyoAssignedCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setScheduleSubTab('nenshi')}
+                  className={`py-2 sm:py-2.5 rounded-xs flex items-center justify-center space-x-1 transition-all cursor-pointer ${
+                    scheduleSubTab === 'nenshi'
+                      ? 'bg-white text-indigo-900 shadow-xs font-bold'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">年始月参</span>
+                  {nenshiAssignedCount > 0 && (
+                    <span className="px-1 py-0.2 bg-indigo-700 text-white text-[9px] font-bold rounded-full">
+                      {nenshiAssignedCount}
                     </span>
                   )}
                 </button>
@@ -305,6 +329,13 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                 templeInfo={templeInfo}
                 priests={priests}
                 pastRecords={effectiveAllPastRecords}
+              />
+            )}
+            {scheduleSubTab === 'nenshi' && (
+              <MobileNenshiView
+                households={effectiveAllHouseholds}
+                temples={temples}
+                templeInfo={templeInfo}
               />
             )}
           </div>

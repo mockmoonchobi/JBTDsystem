@@ -1,4 +1,5 @@
 import { CHECK_SLOTS, CHECK_HEADERS, CHECK_LABEL_HEADERS, checkKey, checkLabelKey, readHouseholdChecks, readCheckLabels } from './householdChecks';
+import { NENSHI_HEADERS, parseNenshiVisitFlag, parsePositiveInt } from './nenshiVisitAssignment';
 import { sortTableGrid } from './tableSort';
 import { parseNoticeTemplatePaperType, formatNoticeTemplatePaperType } from './noticeTemplateUtils';
 import { isDanmuPriest, parseDanmuFlag, shouldRegisterChiefPriest } from './priestColorUtils';
@@ -264,7 +265,8 @@ export function exportToExcel(
     '所属寺院ID',
     '登録日時',
     '屋号',
-    ...CHECK_HEADERS
+    ...CHECK_HEADERS,
+    ...NENSHI_HEADERS
   ];
   const householdRows = filteredHouseholds.map((h) => {
     const [cDate, cTime, uDate, uTime] = getAuditRowValues(h);
@@ -311,6 +313,9 @@ export function exportToExcel(
       h.createdAt || cDate,
       h.yago?.trim() || '',
       ...CHECK_SLOTS.map(n => h[checkKey(n)] === true ? 'TRUE' : 'FALSE'),
+      h.nenshiMonthlyVisit ? '対象' : '未対象',
+      typeof h.nenshiMapNumber === 'number' && Number.isFinite(h.nenshiMapNumber) && h.nenshiMapNumber > 0 ? h.nenshiMapNumber : '',
+      typeof h.nenshiVisitOrder === 'number' && Number.isFinite(h.nenshiVisitOrder) && h.nenshiVisitOrder > 0 ? h.nenshiVisitOrder : '',
     ];
   });
   const wsHouseholds = XLSX.utils.aoa_to_sheet(sortTableGrid('檀家名簿', [householdHeaders, ...householdRows]));
@@ -1430,6 +1435,9 @@ export async function importFromExcel(
     const tanagyoOrderIdx = findColIdx(householdHeaders, ['棚経巡回順序', '棚経順序', '巡回順序', '巡回順', 'tanagyoOrder']);
     const tanagyoAddrIdx = findColIdx(householdHeaders, ['棚経伺い先住所', '棚経訪問先住所', '棚経住所', '伺い先住所', 'tanagyoAddress']);
     const tanagyoNotesIdx = findColIdx(householdHeaders, ['棚経訪問特記', '棚経特記', '棚経備考', 'tanagyoNotes']);
+    const nenshiVisitIdx = findColIdx(householdHeaders, ['年始月参り対象', '年始・月参り対象', '年始月参り', '年始・月廻り対象', 'nenshiMonthlyVisit']);
+    const nenshiMapNumberIdx = findColIdx(householdHeaders, ['年始月参り訪問マップ番号', '年始月参りマップ番号', '年始マップ番号', 'nenshiMapNumber']);
+    const nenshiVisitOrderIdx = findColIdx(householdHeaders, ['年始月参り訪問順番', '年始月参り順番', '年始訪問順番', 'nenshiVisitOrder']);
     const latIdx = findColIdx(householdHeaders, ['緯度', 'ピン緯度', 'latitude', 'lat']);
     const lngIdx = findColIdx(householdHeaders, ['経度', 'ピン経度', 'longitude', 'lng']);
     const notesIdx = findColIdx(householdHeaders, ['メモ', '備考', '特記事項', '注記', '連絡事項']);
@@ -1502,6 +1510,9 @@ export async function importFromExcel(
       const tanagyoOrder = rawOrder !== undefined && rawOrder !== '' && !isNaN(Number(rawOrder)) ? Number(rawOrder) : undefined;
       const tanagyoAddress = String((tanagyoAddrIdx !== -1 ? row[tanagyoAddrIdx] : '') || '').trim();
       const tanagyoNotes = String((tanagyoNotesIdx !== -1 ? row[tanagyoNotesIdx] : '') || '').trim();
+      const nenshiMonthlyVisit = nenshiVisitIdx !== -1 ? parseNenshiVisitFlag(row[nenshiVisitIdx]) : false;
+      const nenshiMapNumber = nenshiMapNumberIdx !== -1 ? parsePositiveInt(row[nenshiMapNumberIdx]) : undefined;
+      const nenshiVisitOrder = nenshiVisitOrderIdx !== -1 ? parsePositiveInt(row[nenshiVisitOrderIdx]) : undefined;
 
       const rawLat = latIdx !== -1 ? row[latIdx] : undefined;
       const rawLng = lngIdx !== -1 ? row[lngIdx] : undefined;
@@ -1557,6 +1568,9 @@ export async function importFromExcel(
         tanagyoOrder: tanagyoOrder !== undefined ? tanagyoOrder : undefined,
         tanagyoAddress: tanagyoAddress || undefined,
         tanagyoNotes: tanagyoNotes || undefined,
+        nenshiMonthlyVisit,
+        nenshiMapNumber,
+        nenshiVisitOrder,
         latitude,
         longitude,
         notes,
